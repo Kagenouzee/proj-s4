@@ -1,0 +1,66 @@
+body{
+    font-family:Arial;
+    background:#0f172a;
+    color:white;
+    margin:0;
+}
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:15px;
+}
+.card{
+    background:#1e293b;
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    -webkit-border-radius:15px;
+    -moz-border-radius:15px;
+    -ms-border-radius:15px;
+    -o-border-radius:15px;
+}
+button{
+    padding:10px 20px;
+    border:none;
+    border-radius:8px;
+    margin:5px;
+    cursor:pointer;}
+.lock{
+    background:#ef4444;
+    color:white;
+}
+.unlock{
+    background:#22c55e;
+    color:white;
+}
+.arm{
+    background:#f59e0b;
+    color:black;
+}
+.disarm{
+    background:#64748b;
+    color:white;
+}
+.logout{
+    background:#334155;
+    color:white;
+}
+input{
+    padding:10px;
+    margin:5px;
+    border-radius:8px;
+    border:none;
+    width:90%;
+}
+.status{
+    padding:8px;
+    margin:5px 0;
+    border-radius:6px;
+}
+.danger{
+    background:#7f1d1d;
+}
+.safe{
+    background:#065f46;
+}
+@media(max-width:600px){button{width:100%;}}

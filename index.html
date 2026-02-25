@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeLiving Cloud Dashboard</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<link rel="stylesheet" href="tampilan.css">
+
+
+</head>
+<body>
+
+<div class="container">
+
+<div id="loginDiv" class="card">
+<h2>Login SafeLiving</h2>
+<input type="email" id="email" placeholder="Email"><br>
+<input type="password" id="password" placeholder="Password"><br>
+<button onclick="login()">Login</button>
+<p id="loginError"></p>
+</div>
+
+<div id="dashboard" style="display:none">
+
+<div class="card">
+<h2>Kontrol</h2>
+<button class="lock" onclick="sendServo('LOCK')">LOCK</button>
+<button class="unlock" onclick="sendServo('UNLOCK')">UNLOCK</button><br>
+<button class="arm" onclick="sendMode('ARMED')">ARMED</button>
+<button class="disarm" onclick="sendMode('DISARMED')">DISARMED</button><br>
+<button class="logout" onclick="logout()">Logout</button>
+</div>
+
+<div class="card">
+<h2>Status Real-Time</h2>
+<div id="statusContainer"></div>
+</div>
+
+<div class="card">
+<h2>Filter Histori</h2>
+<input type="date" id="filterDate">
+<button onclick="filterByDate()">Filter</button>
+<div id="logContainer"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+// ===== FIREBASE CONFIG =====
+const firebaseConfig = {
+  apiKey: "AIzaSyAfCTVcslb3IdMw3FEldWXd2PMCAOZzXfg",
+  authDomain: "safeliving-5d104.firebaseapp.com",
+  projectId: "safeliving-5d104",
+  databaseURL: "https://safeliving-5d104-default-rtdb.firebaseio.com",
+  storageBucket: "safeliving-5d104.firebasestorage.app",
+  messagingSenderId: "530448704036",
+  appId: "1:530448704036:web:63c3fcb2ad2bf771acaeb1",
+  measurementId: "G-EG6CPT3282"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+// ===== MQTT CONFIG =====
+const options = {
+  username: "admin",
+  password: "Admin123",
+  protocol: "wss"
+};
+
+const client = mqtt.connect("wss://450ecc4e4ff14bf68657daca0f5102ff.s1.eu.hivemq.cloud:8884/mqtt", options);
+
+// ===== MQTT SUBSCRIBE =====
+client.on("connect", ()=>{
+  client.subscribe("rumah/#");
+});
+
+client.on("message", (topic, message)=>{
+  const msg = message.toString();
+
+  let updateData = {};
+
+  if(topic=="rumah/pir") updateData.pir = msg;
+  if(topic=="rumah/pintu") updateData.door = msg;
+  if(topic=="rumah/mode") updateData.mode = msg;
+  if(topic=="rumah/servo") updateData.servo = msg;
+
+  // update realtime status
+  db.ref("status").update(updateData);
+
+  // simpan histori
+  updateData.timestamp = Math.floor(Date.now()/1000);
+  db.ref("logs").push(updateData);
+});
+
+// ===== LOGIN =====
+function login(){
+  auth.signInWithEmailAndPassword(
+    document.getElementById("email").value,
+    document.getElementById("password").value
+  ).catch(e=>{
+    document.getElementById("loginError").innerText = e.message;
+  });
+}
+
+function logout(){ auth.signOut(); }
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    loginDiv.style.display="none";
+    dashboard.style.display="block";
+  } else {
+    loginDiv.style.display="block";
+    dashboard.style.display="none";
+  }
+});
+
+// ===== REALTIME DISPLAY =====
+db.ref("status").on("value", snapshot=>{
+  const data = snapshot.val();
+  if(!data) return;
+
+  let html="";
+  html += `<div class="status ${data.mode=='ARMED'?'danger':'safe'}">Mode: ${data.mode}</div>`;
+  html += `<div class="status">PIR: ${data.pir||'-'}</div>`;
+  html += `<div class="status">Door: ${data.door||'-'}</div>`;
+  html += `<div class="status">Servo: ${data.servo||'-'}</div>`;
+
+  statusContainer.innerHTML=html;
+
+  if(data.pir=="GERAKAN" && data.mode=="ARMED"){
+    alert("⚠ BAHAYA! Gerakan terdeteksi!");
+  }
+});
+
+// ===== FILTER HISTORI =====
+function filterByDate(){
+  const selectedDate = document.getElementById("filterDate").value;
+  logContainer.innerHTML="";
+
+  db.ref("logs").once("value", snapshot=>{
+    snapshot.forEach(child=>{
+      const log = child.val();
+      const logDate = new Date(log.timestamp*1000).toISOString().split("T")[0];
+
+      if(logDate===selectedDate){
+        logContainer.innerHTML+=`
+        <div style="border-bottom:1px solid #334155;padding:6px;">
+        ${new Date(log.timestamp*1000).toLocaleString()} |
+        PIR:${log.pir||'-'} |
+        Door:${log.door||'-'} |
+        Mode:${log.mode||'-'} |
+        Servo:${log.servo||'-'}
+        </div>`;
+      }
+    });
+  });
+}
+
+// ===== CONTROL =====
+function sendServo(cmd){ client.publish("rumah/servo", cmd); }
+function sendMode(cmd){ client.publish("rumah/mode", cmd); }
+
+</script>
+
+</body>
+</html>
